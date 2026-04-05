@@ -1,0 +1,111 @@
+{
+  "description": "Sample queries for testing NL2SQL system",
+  "version": "1.0",
+  "queries": [
+    {
+      "id": 1,
+      "category": "patient",
+      "question": "How many patients do we have?",
+      "expected_sql_pattern": "SELECT COUNT\\(\\*\\) FROM patients",
+      "difficulty": "easy"
+    },
+    {
+      "id": 2,
+      "category": "doctor",
+      "question": "List all doctors and their specializations",
+      "expected_sql_pattern": "SELECT name, specialization FROM doctors",
+      "difficulty": "easy"
+    },
+    {
+      "id": 3,
+      "category": "appointment",
+      "question": "Show me appointments for last month",
+      "expected_sql_pattern": "SELECT.*FROM appointments.*WHERE.*appointment_date",
+      "difficulty": "medium"
+    },
+    {
+      "id": 4,
+      "category": "doctor",
+      "question": "Which doctor has the most appointments?",
+      "expected_sql_pattern": "SELECT.*COUNT\\(\\*\\).*GROUP BY.*ORDER BY.*LIMIT",
+      "difficulty": "medium"
+    },
+    {
+      "id": 5,
+      "category": "financial",
+      "question": "What is the total revenue?",
+      "expected_sql_pattern": "SELECT SUM\\(total_amount\\) FROM invoices WHERE status = 'Paid'",
+      "difficulty": "easy"
+    },
+    {
+      "id": 6,
+      "category": "financial",
+      "question": "Show revenue by doctor",
+      "expected_sql_pattern": "SELECT.*SUM\\(.*\\).*GROUP BY.*ORDER BY",
+      "difficulty": "hard"
+    },
+    {
+      "id": 7,
+      "category": "appointment",
+      "question": "How many cancelled appointments last quarter?",
+      "expected_sql_pattern": "SELECT COUNT\\(\\*\\).*WHERE status = 'Cancelled'.*AND.*appointment_date",
+      "difficulty": "medium"
+    },
+    {
+      "id": 8,
+      "category": "patient",
+      "question": "Top 5 patients by spending",
+      "expected_sql_pattern": "SELECT.*SUM\\(.*\\).*GROUP BY.*ORDER BY.*DESC.*LIMIT",
+      "difficulty": "hard"
+    },
+    {
+      "id": 9,
+      "category": "treatment",
+      "question": "Average treatment cost by specialization",
+      "expected_sql_pattern": "SELECT.*AVG\\(cost\\).*GROUP BY.*specialization",
+      "difficulty": "hard"
+    },
+    {
+      "id": 10,
+      "category": "appointment",
+      "question": "Show monthly appointment count for the past 6 months",
+      "expected_sql_pattern": "SELECT.*strftime.*COUNT\\(\\*\\).*GROUP BY.*ORDER BY",
+      "difficulty": "hard"
+    },
+    {
+      "id": 11,
+      "category": "patient",
+      "question": "Which city has the most patients?",
+      "expected_sql_pattern": "SELECT city, COUNT\\(\\*\\) FROM patients GROUP BY city ORDER BY.*DESC LIMIT",
+      "difficulty": "medium"
+    },
+    {
+      "id": 12,
+      "category": "patient",
+      "question": "List patients who visited more than 3 times",
+      "expected_sql_pattern": "SELECT.*COUNT\\(\\*\\).*GROUP BY.*HAVING.*>",
+      "difficulty": "hard"
+    },
+    {
+      "id": 13,
+      "category": "financial",
+      "question": "Show unpaid invoices",
+      "expected_sql_pattern": "SELECT.*FROM invoices WHERE status IN \\(.*Pending.*Overdue.*\\)",
+      "difficulty": "easy"
+    },
+    {
+      "id": 14,
+      "category": "appointment",
+      "question": "What percentage of appointments are no-shows?",
+      "expected_sql_pattern": "SELECT.*100\\.0.*SUM.*CASE.*WHEN.*No-Show.*COUNT\\(\\*\\)",
+      "difficulty": "hard"
+    },
+    {
+      "id": 15,
+      "category": "appointment",
+      "question": "Show the busiest day of the week for appointments",
+      "expected_sql_pattern": "SELECT.*strftime.*COUNT\\(\\*\\).*GROUP BY.*ORDER BY.*DESC LIMIT",
+      "difficulty": "hard"
+    }
+  ]
+}

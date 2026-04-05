@@ -1,0 +1,441 @@
+# =====================================================
+# Test Workflow - Runs on every push
+# =====================================================
+# This workflow is for comprehensive testing
+# Runs on all branches and pull requests
+# =====================================================
+
+name: Test Suite
+
+on:
+  push:
+    branches: [ '*' ]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  pull_request:
+    branches: [ main, master, develop ]
+  schedule:
+    # Run daily at 2 AM
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+env:
+  PYTHON_VERSION: '3.10'
+  NODE_VERSION: '18'
+
+jobs:
+  # =====================================================
+  # Job 1: Python Unit Tests
+  # =====================================================
+  python-tests:
+    name: Python Unit Tests
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ['3.10', '3.11']
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      
+      - name: Install dependencies
+        run: |
+          cd backend
+          pip install -r requirements.txt
+          pip install pytest pytest-cov pytest-asyncio pytest-timeout
+      
+      - name: Run tests
+        run: |
+          cd backend
+          pytest tests/ -v --timeout=30 --cov=app --cov-report=xml
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+      
+      - name: Upload coverage
+        uses: codecov/codecov-action@v3
+        with:
+          files: ./backend/coverage.xml
+          flags: python-${{ matrix.os }}-${{ matrix.python-version }}
+          name: python-tests-${{ matrix.os }}-${{ matrix.python-version }}
+      
+      - name: Store test results
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-test-results-${{ matrix.os }}-${{ matrix.python-version }}
+          path: backend/.pytest_cache/
+          retention-days: 3
+
+  # =====================================================
+  # Job 2: JavaScript Unit Tests
+  # =====================================================
+  javascript-tests:
+    name: JavaScript Unit Tests
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      - name: Cache npm
+        uses: actions/cache@v3
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node-${{ hashFiles('frontend/package-lock.json') }}
+      
+      - name: Install dependencies
+        run: |
+          cd frontend
+          npm ci
+      
+      - name: Run tests
+        run: |
+          cd frontend
+          npm run test:ci -- --coverage
+      
+      - name: Upload coverage
+        uses: codecov/codecov-action@v3
+        with:
+          flags: javascript
+          name: js-tests
+      
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        with:
+          name: js-test-results
+          path: frontend/coverage/
+          retention-days: 3
+
+  # =====================================================
+  # Job 3: Database Tests
+  # =====================================================
+  database-tests:
+    name: Database Tests
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      
+      - name: Install dependencies
+        run: |
+          cd backend
+          pip install -r requirements.txt
+      
+      - name: Create test database
+        run: |
+          cd backend
+          python -c "from app.core.database.setup_database import setup_database; setup_database()"
+      
+      - name: Run database tests
+        run: |
+          cd tests/backend
+          python test_database.py -v
+      
+      - name: Run validation tests
+        run: |
+          cd tests/backend
+          python test_validation.py -v
+      
+      - name: Check database integrity
+        run: |
+          sqlite3 backend/app/core/database/clinic.db "PRAGMA integrity_check;"
+      
+      - name: Run foreign key checks
+        run: |
+          sqlite3 backend/app/core/database/clinic.db "PRAGMA foreign_key_check;"
+
+  # =====================================================
+  # Job 4: API Tests
+  # =====================================================
+  api-tests:
+    name: API Tests
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      
+      - name: Install dependencies
+        run: |
+          cd backend
+          pip install -r requirements.txt
+          pip install pytest pytest-asyncio httpx
+      
+      - name: Setup database
+        run: |
+          cd backend
+          python -c "from app.core.database.setup_database import setup_database; setup_database()"
+      
+      - name: Start backend server
+        run: |
+          cd backend
+          nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+          sleep 5
+      
+      - name: Run API tests
+        run: |
+          cd tests/backend
+          python test_api.py -v
+      
+      - name: Test rate limiting
+        run: |
+          for i in {1..70}; do
+            curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/health
+          done | grep -c "429" || true
+      
+      - name: Stop backend server
+        run: |
+          kill $(lsof -t -i:8000) || true
+
+  # =====================================================
+  # Job 5: 20 Questions Test
+  # =====================================================
+  twenty-questions-test:
+    name: 20 Questions Test
+    runs-on: ubuntu-latest
+    needs: [database-tests]
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      
+      - name: Install dependencies
+        run: |
+          cd backend
+          pip install -r requirements.txt
+          pip install pytest requests
+      
+      - name: Setup database
+        run: |
+          cd backend
+          python -c "from app.core.database.setup_database import setup_database; setup_database()"
+      
+      - name: Seed agent memory
+        run: |
+          cd backend
+          python app/core/seeds/seed_memory.py
+      
+      - name: Start backend server
+        run: |
+          cd backend
+          nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+          sleep 10
+      
+      - name: Run 20 questions test
+        run: |
+          cd scripts
+          python test_questions.py
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+      
+      - name: Generate test report
+        run: |
+          echo "## 20 Questions Test Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Test completed at: $(date)" >> $GITHUB_STEP_SUMMARY
+      
+      - name: Upload test report
+        uses: actions/upload-artifact@v4
+        with:
+          name: twenty-questions-report
+          path: docs/TEST_REPORT.md
+          retention-days: 30
+      
+      - name: Stop backend server
+        run: |
+          kill $(lsof -t -i:8000) || true
+
+  # =====================================================
+  # Job 6: Performance Tests
+  # =====================================================
+  performance-tests:
+    name: Performance Tests
+    runs-on: ubuntu-latest
+    needs: [database-tests]
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      
+      - name: Install dependencies
+        run: |
+          cd backend
+          pip install -r requirements.txt
+          pip install locust
+      
+      - name: Setup database
+        run: |
+          cd backend
+          python -c "from app.core.database.setup_database import setup_database; setup_database()"
+      
+      - name: Start backend server
+        run: |
+          cd backend
+          nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+          sleep 5
+      
+      - name: Run load test
+        run: |
+          locust -f tests/performance/locustfile.py --headless -u 50 -r 10 --run-time 60s --host http://localhost:8000
+      
+      - name: Stop backend server
+        run: |
+          kill $(lsof -t -i:8000) || true
+      
+      - name: Upload performance report
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-report
+          path: performance.html
+          retention-days: 7
+
+  # =====================================================
+  # Job 7: Compatibility Tests
+  # =====================================================
+  compatibility-tests:
+    name: Browser Compatibility Tests
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      - name: Install dependencies
+        run: |
+          cd frontend
+          npm ci
+      
+      - name: Build frontend
+        run: |
+          cd frontend
+          npm run build
+      
+      - name: Run Lighthouse CI
+        run: |
+          npm install -g @lhci/cli
+          lhci autorun --upload.target=temporary-public-storage
+      
+      - name: Upload Lighthouse report
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: .lighthouseci/
+          retention-days: 7
+
+  # =====================================================
+  # Job 8: Test Summary
+  # =====================================================
+  test-summary:
+    name: Test Summary
+    runs-on: ubuntu-latest
+    needs: [python-tests, javascript-tests, database-tests, api-tests, twenty-questions-test]
+    if: always()
+    
+    steps:
+      - name: Check all test results
+        id: check
+        run: |
+          echo "## Test Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Test Suite | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|------------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Python Unit Tests | ${{ needs.python-tests.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| JavaScript Tests | ${{ needs.javascript-tests.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Database Tests | ${{ needs.database-tests.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| API Tests | ${{ needs.api-tests.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 20 Questions Test | ${{ needs.twenty-questions-test.result }} |" >> $GITHUB_STEP_SUMMARY
+      
+      - name: Send test summary to Slack
+        if: always()
+        uses: act10ns/slack@v2
+        with:
+          status: ${{ needs.test-summary.result }}
+          channel: '#testing'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      
+      - name: Fail if any test failed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "❌ Some tests failed!"
+          exit 1
+
+  # =====================================================
+  # Job 9: Code Coverage Report
+  # =====================================================
+  coverage-report:
+    name: Coverage Report
+    runs-on: ubuntu-latest
+    needs: [python-tests, javascript-tests]
+    
+    steps:
+      - name: Download backend coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: python-test-results-ubuntu-latest-3.10
+          path: backend-coverage
+      
+      - name: Download frontend coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: js-test-results
+          path: frontend-coverage
+      
+      - name: Generate combined report
+        run: |
+          echo "# Code Coverage Report" > coverage-report.md
+          echo "" >> coverage-report.md
+          echo "## Backend Coverage" >> coverage-report.md
+          echo "\`\`\`" >> coverage-report.md
+          cat backend-coverage/coverage.xml | grep -E "line-rate|branch-rate" || echo "Coverage data not available" >> coverage-report.md
+          echo "\`\`\`" >> coverage-report.md
+          echo "" >> coverage-report.md
+          echo "## Frontend Coverage" >> coverage-report.md
+          echo "\`\`\`" >> coverage-report.md
+          cat frontend-coverage/coverage-summary.json || echo "Coverage data not available" >> coverage-report.md
+          echo "\`\`\`" >> coverage-report.md
+      
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage-report.md
+          retention-days: 30

@@ -1,0 +1,117 @@
+{
+  "description": "Expected results for test queries",
+  "version": "1.0",
+  "results": [
+    {
+      "question_id": 1,
+      "question": "How many patients do we have?",
+      "expected_result_type": "count",
+      "expected_min_value": 200,
+      "expected_max_value": 250
+    },
+    {
+      "question_id": 2,
+      "question": "List all doctors and their specializations",
+      "expected_result_type": "list",
+      "expected_row_count": 15,
+      "expected_columns": ["name", "specialization"]
+    },
+    {
+      "question_id": 3,
+      "question": "Show me appointments for last month",
+      "expected_result_type": "list",
+      "expected_columns": ["patient_id", "doctor_id", "appointment_date", "status"]
+    },
+    {
+      "question_id": 4,
+      "question": "Which doctor has the most appointments?",
+      "expected_result_type": "single_row",
+      "expected_columns": ["name", "appointment_count"]
+    },
+    {
+      "question_id": 5,
+      "question": "What is the total revenue?",
+      "expected_result_type": "value",
+      "expected_min_value": 100000,
+      "expected_max_value": 1000000
+    },
+    {
+      "question_id": 6,
+      "question": "Show revenue by doctor",
+      "expected_result_type": "list",
+      "expected_columns": ["name", "total_revenue"],
+      "expected_min_rows": 10
+    },
+    {
+      "question_id": 7,
+      "question": "How many cancelled appointments last quarter?",
+      "expected_result_type": "count",
+      "expected_min_value": 0,
+      "expected_max_value": 100
+    },
+    {
+      "question_id": 8,
+      "question": "Top 5 patients by spending",
+      "expected_result_type": "list",
+      "expected_row_count": 5,
+      "expected_columns": ["first_name", "last_name", "total_spending"]
+    },
+    {
+      "question_id": 9,
+      "question": "Average treatment cost by specialization",
+      "expected_result_type": "list",
+      "expected_columns": ["specialization", "avg_cost"],
+      "expected_min_rows": 3
+    },
+    {
+      "question_id": 10,
+      "question": "Show monthly appointment count for the past 6 months",
+      "expected_result_type": "list",
+      "expected_columns": ["month", "appointment_count"],
+      "expected_row_count": 6
+    },
+    {
+      "question_id": 11,
+      "question": "Which city has the most patients?",
+      "expected_result_type": "single_row",
+      "expected_columns": ["city", "patient_count"]
+    },
+    {
+      "question_id": 12,
+      "question": "List patients who visited more than 3 times",
+      "expected_result_type": "list",
+      "expected_columns": ["first_name", "last_name", "visit_count"],
+      "expected_min_rows": 0
+    },
+    {
+      "question_id": 13,
+      "question": "Show unpaid invoices",
+      "expected_result_type": "list",
+      "expected_columns": ["first_name", "last_name", "total_amount", "status"],
+      "expected_min_rows": 0
+    },
+    {
+      "question_id": 14,
+      "question": "What percentage of appointments are no-shows?",
+      "expected_result_type": "percentage",
+      "expected_min_value": 0,
+      "expected_max_value": 100
+    },
+    {
+      "question_id": 15,
+      "question": "Show the busiest day of the week for appointments",
+      "expected_result_type": "single_row",
+      "expected_columns": ["day_of_week", "appointment_count"]
+    }
+  ],
+  "performance_metrics": {
+    "max_response_time_seconds": 30,
+    "min_success_rate_percent": 80,
+    "max_error_rate_percent": 20
+  },
+  "validation_rules": {
+    "sql_must_be_select_only": true,
+    "no_dangerous_keywords": true,
+    "no_system_table_access": true
+  }
+}

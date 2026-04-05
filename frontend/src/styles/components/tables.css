@@ -1,0 +1,54 @@
+.data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.data-table th {
+  text-align: left;
+  padding: 0.75rem 1rem;
+  background-color: #f9fafb;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: #374151;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.dark .data-table th {
+  background-color: #1f2937;
+  color: #f3f4f6;
+  border-bottom-color: #374151;
+}
+
+.data-table td {
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  color: #1f2937;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.dark .data-table td {
+  color: #e5e7eb;
+  border-bottom-color: #374151;
+}
+
+.data-table tr:hover td {
+  background-color: #f9fafb;
+}
+
+.dark .data-table tr:hover td {
+  background-color: #374151;
+}
+
+.data-table-sortable th {
+  cursor: pointer;
+  user-select: none;
+}
+
+.data-table-sortable th:hover {
+  background-color: #f3f4f6;
+}
+
+.dark .data-table-sortable th:hover {
+  background-color: #374151;
+}

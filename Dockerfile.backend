@@ -1,0 +1,77 @@
+# =====================================================
+# Dockerfile for NL2SQL Backend (FastAPI + Vanna AI)
+# =====================================================
+
+# Stage 1: Build stage
+FROM python:3.10-slim as builder
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first (for better caching)
+COPY backend/requirements.txt .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Stage 2: Runtime stage
+FROM python:3.10-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    sqlite3 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN useradd -m -u 1000 -s /bin/bash appuser && \
+    mkdir -p /app/database /app/logs && \
+    chown -R appuser:appuser /app
+
+# Copy installed packages from builder
+COPY --from=builder /usr/local/lib/python3.10/site-packages /usr/local/lib/python3.10/site-packages
+COPY --from=builder /usr/local/bin /usr/local/bin
+
+# Copy application code
+COPY backend/ .
+
+# Copy database setup script
+COPY backend/app/core/database/setup_database.py /app/setup_database.py
+
+# Create necessary directories
+RUN mkdir -p /app/app/core/database /app/logs && \
+    chown -R appuser:appuser /app
+
+# Switch to non-root user
+USER appuser
+
+# Expose port
+EXPOSE 8000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# Run database setup and start server
+CMD sh -c "python -c 'from app.core.database.setup_database import setup_database; setup_database()' && \
+           python app/core/seeds/seed_memory.py && \
+           uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+# For development with hot reload (uncomment for dev)
+# CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+# Build command:
+# docker build -t nl2sql-backend:latest -f Dockerfile.backend .
+
+# Run command:
+# docker run -p 8000:8000 --env-file .env nl2sql-backend:latest
